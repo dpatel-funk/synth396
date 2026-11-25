@@ -14,13 +14,12 @@ constexpr int kBlockSize = 128;   // samples per block: about 2.9 ms at 44.1 kHz
 
 typedef void (*AudioCallback)(const float *in, float *out, int n, void *user);
 
-// TODO (you): make both functions PURE virtual (replace the {...} bodies with `= 0;`).
 // A pure virtual function has no body here: every class that wants to be an AudioIO MUST provide one.
 class AudioIO {
  public:
   virtual ~AudioIO() {}
-  virtual bool begin() { return false; }                                  // start; true if it worked
-  virtual void setCallback(AudioCallback cb, void *user) { (void)cb; (void)user; }
+  virtual bool begin() = 0;                                
+  virtual void setCallback(AudioCallback cb, void *user) = 0;
 };
 
 }  // namespace dsp

@@ -6,32 +6,42 @@
 #include <math.h>
 #include <vector>
 #include "AudioIO.h"
+#include "../dsp/Common.h"
 
 namespace dsp {
 
 class FakeAudioIO : public AudioIO {
  public:
-  // TODO (you): clear both recordings and restart the sine at phase 0.
-  // Keep the callback and the sine settings. Return true.
-  bool begin() override { return false; }
+  bool begin() override { inBuf.clear(); outBuf.clear(); phase = 0.0f; return true; }
 
-  // TODO (you): remember the callback and the user pointer.
-  void setCallback(AudioCallback cb, void *user_) override { (void)cb; (void)user_; }
+  void setCallback(AudioCallback cb, void *user) override { callback = cb; user_ = user; }
 
-  // TODO (you): remember frequency, amplitude and the sample rate for the fake input.
-  void setSine(float hz, float amp, float fs) { (void)hz; (void)amp; (void)fs; }
+  void setSine(float hz, float amp, float fs) { freq = hz; amp_ = amp; fs_ = fs; }
 
-  // TODO (you): do `blocks` times: fill kBlockSize input samples from the sine (the phase must
-  // CONTINUE from where the last block ended), call the callback, then append that block's input
-  // and output to inBuf and outBuf.
-  void run(int blocks) { (void)blocks; }
+  void run(int blocks) {
+	for (int b = 0; b < blocks; b++) { 
+	  float in[kBlockSize]; float out[kBlockSize] = {}; 
+	  for (int j = 0; j<kBlockSize; j++) {
+	    in[j] = amp_ * sinf(phase); 
+	    phase += 2 * kPi * freq / fs_;
+	    if (phase >= 2*kPi) {phase = phase - 2*kPi;}  
+	  }
+	  if (callback != nullptr) {
+	    callback(in, out, kBlockSize, user_); 
+	  }
+	  inBuf.insert(inBuf.end(), in, in + kBlockSize);
+	  outBuf.insert(outBuf.end(), out, out + kBlockSize);
+	}
+  }
 
   const std::vector<float> &inputs() const { return inBuf; }
   const std::vector<float> &outputs() const { return outBuf; }
 
  private:
   std::vector<float> inBuf, outBuf;
-  // TODO (you): add what else you need (callback, user pointer, frequency, amplitude, fs, phase).
+  AudioCallback callback = nullptr; void *user_ = nullptr; 
+  float freq = 440.0f; float amp_ = 0.5f; float fs_ = 44100.0f; 
+  float phase = 0.0f;
 };
 
 }  // namespace dsp
