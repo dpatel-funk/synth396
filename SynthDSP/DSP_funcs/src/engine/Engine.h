@@ -99,6 +99,8 @@ class Engine {
   // given: a block is just process() in a loop
   void processBlock(const float *in, float *out, int n) { for (int i = 0; i < n; i++) out[i] = process(in[i]); }
 
+  bool fxOn() const { return sel.fxOn(); }   // for the LED
+
  private:
   // design constants (my proposals; tune by ear later)
   //   smoothing time constant ................ kSmooth = 0.01 s
