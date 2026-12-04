@@ -24,8 +24,8 @@ class Voice {
 
   bool active() const { return env.active(); }
 
-  // TODO (you): called once per audio sample. Set the oscillator's frequency from the note and
-  // the bend, then return oscillator sample * envelope sample.
+  // Called once per audio sample: sets the oscillator frequency from the note and the pitch bend,
+  // then returns oscillator sample * envelope sample.
   float next(float bendSemitones) { 
 	osc.setFreq(midiToHz(note, bendSemitones), fs); 
 	return (osc.next(wave) * env.next()); 

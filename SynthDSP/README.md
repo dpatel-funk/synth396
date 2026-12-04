@@ -1,73 +1,138 @@
-# SynthDSP
+# SynthDSP: a guitar synth and effects box on a Teensy 4.1
 
-Original, header-only C++ for the guitar synth's DSP blocks. No Teensy Audio library,
-no Arduino calls inside `src/dsp/`, so the same code runs on a laptop and on the Teensy.
+This is my COMP 396 project at McGill. I'm building a box you plug a guitar into. It runs a few
+effects on the guitar signal and has a small synth you can play with buttons. I designed the circuit
+board, wrote all the DSP code myself, and designed a 3D-printed case (the demo uses a cardboard one).
+See the top-level README for results and known issues.
+
+I started this with basically no electronics experience, so the repo is also a record of me working it out.
+
+## What it does
+
+- **Effects on the guitar:** echo (DLY), chorus (CHO), distortion (DST), reverb (REV), and a low-pass
+  filter for tone.
+- **A synth voice:** four buttons play notes (C, D, E, G), and the pitch pot bends them.
+- **Front panel:** 6 pots (LEVEL, TONE, MIX, TIME, PITCH, SYNTH), 8 buttons, and (a footswitch and LED are in the
+  code but not fitted, so the effect is always on).
+
+## How it's put together
+
+```
+guitar -> TL072 input buffer -> audio shield (SGTL5000 codec) -> Teensy 4.1 -> shield -> line out
+                                                   ^
+                          pots, buttons, footswitch -> Teensy pins
+```
+
+- **Teensy 4.1** does all the processing.
+- **Teensy Audio Shield (Rev D)** has the SGTL5000 chip that turns the analog guitar into numbers and back.
+- **Custom PCB** (designed in KiCad, made by JLCPCB) holds the Teensy, the pots, buttons, a TL072 op-amp
+  buffer on the input, and the headers for the shield, jacks and footswitch.
+- **Case** holds the board and two jacks.
+
+## Where the code lives
 
 ```
 SynthDSP/
-  DSP_funcs/                  <- open this folder in Arduino IDE (sketch name = folder name)
-    DSP_funcs.ino             <- sends test curves to the Serial Plotter
-    src/dsp/
-      Common.h             dB<->gain, pot maps, MIDI->Hz, equal-power mix
-      Biquad.h             RBJ low-pass (TONE) + Butterworth theory
-      Delay.h              DelayLine, Echo (DLY), Chorus (CHO)
-      Distortion.h         softClip, hardClip, bitcrush (DST)
-      Osc.h                phase-accumulator oscillator (SYNTH)
-      Envelope.h           linear ADSR
-      Reverb.h             lowpass-feedback combs + allpasses (REV)
-      Analysis.h           measureGainDb(): feed a sine, read back the gain
-      All.h                includes everything
+  DSP_funcs/                 sketch for testing the DSP blocks (Arduino IDE)
+    DSP_funcs.ino            plots test curves in the Serial Plotter; mode 7 is a live panel readout
+    src/
+      dsp/                   the building blocks (no Arduino code in here)
+        Common.h             dB <-> gain, pot maps, MIDI -> Hz, equal-power mix
+        Biquad.h             low-pass filter (the TONE knob)
+        Delay.h              delay line, echo, chorus
+        Distortion.h         soft clip, hard clip, bitcrush
+        Osc.h                oscillator (sine, saw, square, triangle)
+        Envelope.h           ADSR envelope
+        Reverb.h             combs and allpasses
+        Analysis.h           measures a filter's gain with a test sine
+      engine/                puts the blocks together
+        Controls.h           one snapshot of the front panel, and its mapping to real units
+        Smoother.h           glides parameters so turning a knob doesn't click
+        EffectSelect.h       footswitch and effect select
+        Voice.h              the synth voice (oscillator x envelope)
+        Engine.h             owns everything: setControls() and process()
+      io/                    the line between my DSP and the hardware
+        AudioIO.h            the interface: "call this function with each block of samples"
+        FakeAudioIO.h        a pretend sound card for testing on a laptop
+        LibraryAudioIO.h     the real one: adapts the Teensy Audio library to my engine
+  SynthBox/                  the real firmware sketch (Arduino IDE)
+    SynthBox.ino             audio wiring, chip setup, panel reading, CPU report
+    src/                     a copy of DSP_funcs/src (see the note below)
   tests/
-    run_tests.cpp          checks every block against its theory
-    Makefile               `make test` on a computer (needs g++)
+    run_tests.cpp            checks each block against its theory
+    Makefile                 `make test`
 ```
 
-## The plan
+The DSP is header-only C++ and doesn't call any Arduino functions, so the exact same code runs on my
+laptop for testing and on the Teensy. I only use the Teensy Audio library for moving audio in and out,
+not for any of the effects.
 
-**Phase 1 (do this first): write the functions.** Eight stages, easiest first. Every file in
-`DSP_funcs/src/dsp/` is a skeleton that compiles, returns dummy values, and has a short formula hint.
-Fill in the bodies yourself; the doc "Guitar Synth: DSP Formulas and Sources" explains each formula.
+## Running the tests (on a computer)
 
-**Phase 2 (after Phase 1): the main body.** An `Engine` class that owns all the blocks, a `Controls`
-snapshot of the front panel (6 pots, 8 buttons, footswitch), `setControls()` at control rate and
-`process()` at audio rate, parameter smoothing, effect select, and the synth voice. Not built yet.
-
-| Stage | File | What you write | Run on the computer | Breadboard check |
-|---|---|---|---|---|
-| 1 | Common.h | dB to gain, pot maps, MIDI to Hz, equal-power mix | `make stage N=1` | **B1** (below) |
-| 2 | Distortion.h | softClip, hardClip, bitcrush | `make stage N=2` | plot 3 |
-| 3 | Osc.h | phase accumulator, four waves | `make stage N=3` | plot 4 |
-| 4 | Envelope.h | ADSR state machine | `make stage N=4` | plot 5 |
-| 5 | Delay.h | DelayLine, Echo | `make stage N=5` | plot 2 |
-| 6 | Biquad.h | low-pass filter (TONE) | `make stage N=6` | plot 1 |
-| 7 | Delay.h | Chorus | `make stage N=7` | (numbers only) |
-| 8 | Reverb.h | Comb, Allpass, Reverb | `make stage N=8` | plot 6 |
-
-Run `make` commands from the `tests/` folder (needs g++). `make test` runs every stage at once.
-Each test line prints your measured value next to the value theory predicts, so a FAIL tells you
-what to look at.
-
-## Breadboard checks
-
-- **B1, controls (after stage 1):** wire the pots, buttons and footswitch as in the pin map at the top
-  of the LIVE section in `DspLab.ino`, upload, open Serial **Monitor** and send `7`. Turn each pot
-  end to end: LEVEL should read -40 to +6 dB, TONE 200 to 8000 Hz, MIX 0 to 1, TIME 20 to 600 ms,
-  PITCH -12 to +12 st, SYNTH -40 to 0 dB. Press BTN5-8: each should print its note frequency, and
-  PITCH should bend it. The footswitch should toggle FX and the LED. This tests your stage-1 maths
-  with real hardware and real pot noise.
-- **B2, DSP on the real chip (after stages 2-8):** upload `DspLab` and open the Serial Plotter, with
-  `TEST_TO_RUN` set to 1-6. The curves should match what `make test` showed on your computer. Same
-  maths, different processor: a difference means a float or timing problem worth finding now.
-- **B3, live audio:** not possible yet. It needs code for the audio shield chip (I2S plus codec setup).
-  That is the Phase 2 decision point.
+You need `g++`. From the `tests/` folder:
 
 ```
-DSP_funcs/DSP_funcs.ino      plot tests 1-6 and the LIVE readout 7
-DSP_funcs/src/dsp/        your code (skeletons now); Analysis.h and All.h are given
-tests/run_tests.cpp    checks each block against theory
+make test           # every stage
+make stage N=13     # just one stage (13 is the engine, 14 is the fake sound card)
 ```
 
-Tips: the Arduino IDE compiles `.cpp` files inside `src/`; headers are fine anywhere in the sketch
-folder. Keep `src/dsp/` free of Arduino calls so the same code runs on your laptop and on the Teensy.
-The pin numbers and "pressed = LOW" wiring come from the earlier controls sketch; compare them with
-your actual wiring before trusting B1.
+Each test prints what my code measured next to what theory predicts, so a failure shows what to look at.
+Stages 1 to 8 are the DSP blocks, 9 to 13 are the engine, and 14 is the audio interface.
+
+## Building the firmware
+
+1. Install the Arduino IDE and Teensyduino.
+2. Open the `SynthBox` folder (the folder name and the `.ino` name have to match).
+3. Choose the board **Teensy 4.1** and press **Verify**.
+
+Flags at the top of `SynthBox.ino`: `PASSTHROUGH 1` skips the engine and sends the guitar straight
+to the output (to check the hardware before blaming my DSP); `NO_FOOTSWITCH` and `NO_LED` mark the parts
+that are not fitted; `DEBUG_PANEL 1` prints the buttons and pots; `MEASURE 1` prints levels, pitch and CPU
+each second over Serial. Each 128-sample block has to
+finish in about 2.9 ms, so the CPU number has to stay under 100 %.
+
+**Note on the duplicate `src/` folders:** the Arduino IDE wouldn't accept `#include "../DSP_funcs/src/..."`
+from a different sketch folder, so `SynthBox/src` is a copy of `DSP_funcs/src`. If I change the DSP code,
+I copy it over again.
+
+## Pin map
+
+| Part | Teensy pins |
+|---|---|
+| Pots (LEVEL, TONE, MIX, TIME, PITCH, SYNTH) | 24, 25, 26, 27, 40, 41 |
+| Buttons 1 to 8 (BTN5 to 8 are the notes) | 28 to 35 |
+| Footswitch (not fitted) | 37 |
+| LED (not fitted) | 36 |
+
+Buttons and the footswitch connect the pin to ground (pressed reads LOW, using `INPUT_PULLUP`).
+
+## What the knobs do
+
+| Pot | Range |
+|---|---|
+| LEVEL | -40 to +6 dB |
+| TONE | 200 to 8000 Hz (log) |
+| MIX | 0 to 1 |
+| TIME | 20 to 600 ms (log) |
+| PITCH | -12 to +12 semitones |
+| SYNTH | -40 to 0 dB |
+
+## Where things stand
+
+- **Done and tested:** all DSP blocks and the engine pass their tests on a computer (stages 1 to 14).
+- **Working on hardware:** the full firmware runs on the Teensy 4.1 at about 8 % CPU. Effects, synth,
+  pots and buttons all work; four PCB nets needed bypass wires (see the top-level README).
+- **Not done:** footswitch, LED, latency measurement.
+
+## Things I'd flag
+
+- The TL072 op-amp is meant for higher supply voltages and runs here from 5 V.
+- Always set the output volume low before putting on headphones.
+
+## Sources
+
+- Bristow-Johnson, *Cookbook formulae for audio EQ biquad filter coefficients* (the low-pass filter)
+- Schroeder, "Natural Sounding Artificial Reverberation", *JAES*, 1962 (the reverb)
+- Zölzer (ed.), *DAFX: Digital Audio Effects*, 2nd ed., Wiley, 2011 (delay, echo, chorus)
+- PJRC, Teensy Audio Library documentation (the 128-sample block and the audio objects)
+- NXP, SGTL5000 datasheet (the codec on the shield)

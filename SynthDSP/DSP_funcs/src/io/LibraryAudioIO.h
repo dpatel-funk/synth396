@@ -29,14 +29,9 @@ class LibraryAudioIO : public AudioStream, public AudioIO {
   // The library calls this every 128 samples (about 2.9 ms). Everything must finish before
   // the next call, so no printing and no waiting in here.
   void update() override {
-    // TODO 1: in = receiveReadOnly(0). It can be nullptr (nothing arrived): treat as silence.
-    // TODO 2: copy the 128 int16 samples into a local float array, divided by 32768.0f
-    //         (so the range is -1..+1, which is what your DSP code expects).
-    // TODO 3: if a callback is set, call it with (inF, outF, kBlockSize, user).
-    // TODO 4: out = allocate(). If it is nullptr, release the input and return.
-    // TODO 5: copy outF into out->data as int16, multiplied by 32767.0f and CLAMPED to
-    //         -32768..32767 first (otherwise a loud sample wraps around: a harsh crackle).
-    // TODO 6: transmit(out, 0); release(out); and release(in) if it was not nullptr.
+    // Per block: read the input (nullptr = silence) and convert int16 -> float (-1..+1), call the
+    // engine callback, then convert back to int16 with clamping (a loud sample must not wrap
+    // around into a harsh crackle), transmit the output block and release both blocks.
 	float inF[kBlockSize], outF[kBlockSize] = {0};
 	audio_block_t *in = receiveReadOnly(0);
 	if (!in) {
