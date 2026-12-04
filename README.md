@@ -17,7 +17,7 @@ is also a record of working it out.
 
 - Teensy 4.1 + Teensy Audio Shield Rev D (SGTL5000 codec) for audio in and out.
 - Custom 100 x 100 mm two-layer PCB (KiCad, fabricated by JLCPCB): Teensy socket, pots, buttons,
-  TL072 input buffer, headers for the shield and jacks.
+  MCP6002 input buffer, headers for the shield and jacks.
 - Case: a parametric 3D-printed design (`CaseBuilder/`, a Fusion script). The demo uses a cardboard case.
 
 ## Results
@@ -42,7 +42,7 @@ Set `MEASURE` to 1 in `SynthBox.ino` to reproduce the numbers over the Serial Mo
 - **Not fitted:** footswitch and status LED (the effect is always on; see `NO_FOOTSWITCH` and `NO_LED`),
   and the RF filter capacitor on the input.
 - Latency has not been measured.
-- The TL072 is run from 5 V, below its intended supply; a rail-to-rail op-amp would be a better part.
+- The input buffer first used a TL072, which is not specified for a single 5 V supply, so it was replaced with a rail-to-rail MCP6002.
 
 ## Repository layout
 

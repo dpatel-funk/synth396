@@ -12,21 +12,21 @@ I started this with basically no electronics experience, so the repo is also a r
 - **Effects on the guitar:** echo (DLY), chorus (CHO), distortion (DST), reverb (REV), and a low-pass
   filter for tone.
 - **A synth voice:** four buttons play notes (C, D, E, G), and the pitch pot bends them.
-- **Front panel:** 6 pots (LEVEL, TONE, MIX, TIME, PITCH, SYNTH), 8 buttons, and (a footswitch and LED are in the
+- **Front panel:** 6 pots (LEVEL, TONE, MIX, TIME, PITCH, SYNTH), 8 buttons (a footswitch and LED are in the
   code but not fitted, so the effect is always on).
 
 ## How it's put together
 
 ```
-guitar -> TL072 input buffer -> audio shield (SGTL5000 codec) -> Teensy 4.1 -> shield -> line out
+guitar -> MCP6002 input buffer -> audio shield (SGTL5000 codec) -> Teensy 4.1 -> shield -> line out
                                                    ^
                           pots, buttons, footswitch -> Teensy pins
 ```
 
 - **Teensy 4.1** does all the processing.
 - **Teensy Audio Shield (Rev D)** has the SGTL5000 chip that turns the analog guitar into numbers and back.
-- **Custom PCB** (designed in KiCad, made by JLCPCB) holds the Teensy, the pots, buttons, a TL072 op-amp
-  buffer on the input, and the headers for the shield, jacks and footswitch.
+- **Custom PCB** (designed in KiCad, made by JLCPCB) holds the Teensy, the pots, buttons, an MCP6002 op-amp
+  buffer on the input, and the headers for the shield and jacks.
 - **Case** holds the board and two jacks.
 
 ## Where the code lives
@@ -126,7 +126,7 @@ Buttons and the footswitch connect the pin to ground (pressed reads LOW, using `
 
 ## Things I'd flag
 
-- The TL072 op-amp is meant for higher supply voltages and runs here from 5 V.
+- The input buffer first used a TL072, which is not specified for a single 5 V supply, so it was replaced with a rail-to-rail MCP6002.
 - Always set the output volume low before putting on headphones.
 
 ## Sources
